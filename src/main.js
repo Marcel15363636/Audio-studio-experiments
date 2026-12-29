@@ -169,6 +169,9 @@ async function convertVideo() {
 
   const downloadName = `${customName || originalName}.mp3`;
 let coverFileName = null;
+  let inputMounted = false;
+  let inputDirCreated = false;
+  const inputPath = `/input/${inputName}`;
   try {
     setProgress(2, 'Konverter wird geladen …');
 
@@ -177,7 +180,19 @@ let coverFileName = null;
     setProgress(12, 'Video wird vorbereitet …',
       'Dein Video wird für die Umwandlung eingelesen.');
 
-    await engine.writeFile(inputName, await fetchFile(selectedVideo));
+    // WORKERFS bindet die ausgewählte Datei direkt ein, ohne sie komplett
+    // in den Arbeitsspeicher des Browsers und anschließend in WASM zu kopieren.
+    await engine.createDir('/input');
+    inputDirCreated = true;
+
+    const mounted = await engine.mount('WORKERFS', {
+      blobs: [{ name: inputName, data: selectedVideo }]
+    }, '/input');
+
+    if (!mounted) {
+      throw new Error('Das Video konnte nicht speicherschonend eingebunden werden.');
+    }
+    inputMounted = true;
 
     setProgress(15, 'Audio wird umgewandelt …',
       'Bitte lasse die Seite geöffnet.');
@@ -192,7 +207,7 @@ let coverFileName = null;
 
     const bitrate = `${quality.value}k`;
 
-    const command = ['-i', inputName];
+    const command = ['-i', inputPath];
 
 if (selectedCover) {
   const coverExtension = selectedCover.name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() || 'jpg';
@@ -269,10 +284,20 @@ const exitCode = await engine.exec(command);
     buttonText.textContent = 'In MP3 umwandeln';
 
     if (ffmpeg?.loaded) {
-      try {
-        await ffmpeg.deleteFile(inputName);
-      } catch {
-        // Die temporäre Datei wurde möglicherweise bereits entfernt.
+      if (inputMounted) {
+        try {
+          await ffmpeg.unmount('/input');
+        } catch {
+          // Der Eingabeordner wurde möglicherweise bereits ausgehängt.
+        }
+      }
+
+      if (inputDirCreated) {
+        try {
+          await ffmpeg.deleteDir('/input');
+        } catch {
+          // Der Eingabeordner wurde möglicherweise bereits entfernt.
+        }
       }
 
       try {
