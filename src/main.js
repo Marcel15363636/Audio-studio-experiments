@@ -12,6 +12,7 @@ const convertButton = $('convertButton');
 const buttonText = $('buttonText');
 const quality = $('quality');
 const outputNameInput = $('outputName');
+const artistInput = $('artist');
 const coverInput = $('coverInput');
 const progressSection = $('progressSection');
 const progressLabel = $('progressLabel');
@@ -144,6 +145,7 @@ async function convertVideo() {
   fileInput.disabled = true;
   quality.disabled = true;
   outputNameInput.disabled = true;
+  artistInput.disabled = true;
   coverInput.disabled = true;
 
   hideError();
@@ -168,6 +170,7 @@ async function convertVideo() {
     .slice(0, 100);
 
   const downloadName = `${customName || originalName}.mp3`;
+  const artist = artistInput.value.trim().slice(0, 200);
 let coverFileName = null;
   let inputMounted = false;
   let inputDirCreated = false;
@@ -229,6 +232,10 @@ if (selectedCover) {
   command.push('-vn');
 }
 
+if (artist) {
+  command.push('-metadata', `artist=${artist}`);
+}
+
 command.push(
   '-codec:a', 'libmp3lame',
   '-b:a', bitrate,
@@ -280,6 +287,7 @@ const exitCode = await engine.exec(command);
     fileInput.disabled = false;
     quality.disabled = false;
     outputNameInput.disabled = false;
+    artistInput.disabled = false;
     coverInput.disabled = false;
     buttonText.textContent = 'In MP3 umwandeln';
 
